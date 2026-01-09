@@ -1,10 +1,10 @@
 use crate::conn::Connection;
 use crate::AwarenessRef;
+use axum::extract::ws::{Message, WebSocket};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{Stream, StreamExt};
 use std::pin::Pin;
 use std::task::{Context, Poll};
-use axum::extract::ws::{WebSocket, Message};
 use yrs::sync::Error;
 
 /// Connection Wrapper over a [WebSocket], which implements a Yjs/Yrs awareness and update exchange
@@ -245,6 +245,13 @@ mod test {
     use crate::broadcast::BroadcastGroup;
     use crate::conn::Connection;
     use crate::ws::{AxumSink, AxumStream};
+    use axum::{
+        extract::ws::{WebSocket, WebSocketUpgrade},
+        extract::State,
+        response::IntoResponse,
+        routing::get,
+        Router,
+    };
     use futures_util::stream::{SplitSink, SplitStream};
     use futures_util::{ready, SinkExt, Stream, StreamExt};
     use std::pin::Pin;
@@ -258,13 +265,6 @@ mod test {
     use tokio::time::{sleep, timeout};
     use tokio_tungstenite::tungstenite::Message;
     use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
-    use axum::{
-        Router,
-        routing::get,
-        extract::ws::{WebSocket, WebSocketUpgrade},
-        extract::State,
-        response::IntoResponse,
-    };
     use yrs::sync::{Awareness, Error};
     use yrs::updates::encoder::Encode;
     use yrs::{Doc, GetString, Subscription, Text, Transact};
@@ -274,7 +274,7 @@ mod test {
         bcast: Arc<BroadcastGroup>,
     ) -> Result<JoinHandle<()>, Box<dyn std::error::Error>> {
         let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-        
+
         let app = Router::new()
             .route("/my-room", get(ws_handler))
             .with_state(bcast);
@@ -403,7 +403,9 @@ mod test {
         let text = doc.get_or_insert_text("test");
         let awareness = Arc::new(RwLock::new(Awareness::new(doc)));
         let bcast = BroadcastGroup::new(awareness.clone(), 10).await;
-        let _server = start_server("0.0.0.0:16600", Arc::new(bcast)).await.unwrap();
+        let _server = start_server("0.0.0.0:16600", Arc::new(bcast))
+            .await
+            .unwrap();
 
         let doc = Doc::new();
         let (n, _sub) = create_notifier(&doc);
@@ -434,7 +436,9 @@ mod test {
 
         let awareness = Arc::new(RwLock::new(Awareness::new(doc)));
         let bcast = BroadcastGroup::new(awareness.clone(), 10).await;
-        let _server = start_server("0.0.0.0:16601", Arc::new(bcast)).await.unwrap();
+        let _server = start_server("0.0.0.0:16601", Arc::new(bcast))
+            .await
+            .unwrap();
 
         let doc = Doc::new();
         let (n, _sub) = create_notifier(&doc);
@@ -458,7 +462,9 @@ mod test {
 
         let awareness = Arc::new(RwLock::new(Awareness::new(doc)));
         let bcast = BroadcastGroup::new(awareness.clone(), 10).await;
-        let _server = start_server("0.0.0.0:16602", Arc::new(bcast)).await.unwrap();
+        let _server = start_server("0.0.0.0:16602", Arc::new(bcast))
+            .await
+            .unwrap();
 
         let d1 = Doc::with_client_id(2);
         let c1 = client("ws://localhost:16602/my-room", d1).await.unwrap();
@@ -510,7 +516,9 @@ mod test {
 
         let awareness = Arc::new(RwLock::new(Awareness::new(doc)));
         let bcast = BroadcastGroup::new(awareness.clone(), 10).await;
-        let _server = start_server("0.0.0.0:16603", Arc::new(bcast)).await.unwrap();
+        let _server = start_server("0.0.0.0:16603", Arc::new(bcast))
+            .await
+            .unwrap();
 
         let d1 = Doc::with_client_id(2);
         let c1 = client("ws://localhost:16603/my-room", d1).await.unwrap();

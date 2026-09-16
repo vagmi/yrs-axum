@@ -399,11 +399,11 @@ mod test {
         let text = doc.get_or_insert_text("test");
         let awareness = Arc::new(Awareness::new(doc));
         let bcast = BroadcastGroup::new(awareness.clone(), 10).await;
-        let _server = start_server("0.0.0.0:6600", Arc::new(bcast)).await.unwrap();
+        let _server = start_server("0.0.0.0:16600", Arc::new(bcast)).await.unwrap();
 
         let doc = Doc::new();
         let (n, _sub) = create_notifier(&doc);
-        let _c1 = client("ws://localhost:6600/my-room", doc).await.unwrap();
+        let _c1 = client("ws://localhost:16600/my-room", doc).await.unwrap();
 
         {
             text.push(&mut awareness.doc().transact_mut(), "abc");

@@ -33,7 +33,8 @@ const PING_TIMEOUT: Duration = Duration::from_secs(30);
 ///
 /// #[tokio::main]
 /// async fn main() {
-///     let addr = SocketAddr::from_str("0.0.0.0:8000").unwrap();
+///     // port 0 lets the OS pick a free port; use a fixed one such as "0.0.0.0:8000" in your app
+///     let addr = SocketAddr::from_str("0.0.0.0:0").unwrap();
 ///     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
 ///     
 ///     let signaling = SignalingService::new();

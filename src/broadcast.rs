@@ -164,7 +164,6 @@ impl BroadcastGroup {
             tokio::spawn(async move {
                 let payload = {
                     let mut encoder = EncoderV1::new();
-                    // let awareness = awareness.read().await;
                     protocol.start(&awareness, &mut encoder)?;
                     encoder.to_vec()
                 };
@@ -263,9 +262,10 @@ mod test {
     use std::task::{Context, Poll};
     use tokio::sync::Mutex;
     use tokio_util::sync::PollSender;
+    use yrs::encoding::read::Cursor;
     use yrs::sync::awareness::AwarenessUpdateEntry;
-    use yrs::sync::{Awareness, AwarenessUpdate, Error, Message, SyncMessage};
-    use yrs::updates::decoder::Decode;
+    use yrs::sync::{Awareness, AwarenessUpdate, Error, Message, MessageReader, SyncMessage};
+    use yrs::updates::decoder::{Decode, DecoderV1};
     use yrs::updates::encoder::Encode;
     use yrs::{Doc, StateVector, Text, Transact};
 
@@ -299,6 +299,15 @@ mod test {
         (s, r)
     }
 
+    /// A single payload may carry more than one y-sync message - `Protocol::start` packs
+    /// a sync step 1 and an awareness update into one binary - so decode all of them.
+    fn decode_all(payload: &[u8]) -> Vec<Message> {
+        let mut decoder = DecoderV1::new(Cursor::new(payload));
+        MessageReader::new(&mut decoder)
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    }
+
     #[tokio::test]
     async fn broadcast_changes() -> Result<(), Box<dyn std::error::Error>> {
         let doc = Doc::with_client_id(1);
@@ -309,6 +318,19 @@ mod test {
         let (server_sender, mut client_receiver) = test_channel(1);
         let (mut client_sender, server_receiver) = test_channel(1);
         let _sub1 = group.subscribe(Arc::new(Mutex::new(server_sender)), server_receiver);
+
+        // the server kicks off the sync protocol as soon as a subscriber joins - consume that
+        // handshake before checking that subsequent changes are broadcasted
+        let msg = client_receiver.next().await.unwrap()?;
+        assert_eq!(
+            decode_all(&msg),
+            vec![
+                Message::Sync(SyncMessage::SyncStep1(StateVector::default())),
+                Message::Awareness(AwarenessUpdate {
+                    clients: HashMap::new(),
+                }),
+            ]
+        );
 
         // check update propagation
         {
